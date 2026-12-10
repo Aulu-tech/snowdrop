@@ -43,7 +43,7 @@ import net.runelite.client.util.ImageUtil;
 import net.runelite.client.util.Text;
 import okhttp3.OkHttpClient;
 
-@PluginDescriptor(name="Snowdrop",description="Share your own adventures with Snowdrop clan chat (CC)",tags={"snowdrop","clan","cc","discord","drops"},enabledByDefault=false)
+@PluginDescriptor(name="Snowdrop",description="Share your own adventures with Snowdrop clan chat (CC)",tags={"snowdrop","clan","cc","discord","drops"})
 public class SnowdropPlugin extends Plugin
 {
     @Inject private Client client;

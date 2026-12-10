@@ -13,7 +13,7 @@ Snowdrop sends your own drops and achievements to the clan’s Discord, where th
 ## Connect
 
 1. In Snowdrop’s Discord, press **Link account** in **#runelite** and enter your RuneScape name. You need a clan rank; Guest and interest roles do not qualify.
-2. Enable **Snowdrop** in RuneLite and open its sidebar tab.
+2. Open **Snowdrop’s sidebar tab** in RuneLite. The plugin is enabled when installed.
 3. Paste your private **code** and **webhook**, press **Save**, and confirm the popup.
 
 Sharing starts automatically after confirmation. To hide the sidebar tab, turn off **Show sidebar tab** in Snowdrop’s plugin settings. Sharing continues while the tab is hidden. Disable the plugin to stop sharing.
