@@ -31,7 +31,7 @@ final class SnowdropPanel extends PluginPanel
         JPanel body=new JPanel();body.setBackground(getBackground());body.setLayout(new BoxLayout(body,BoxLayout.Y_AXIS));body.setBorder(BorderFactory.createEmptyBorder(12,10,12,10));
         JLabel heading=new JLabel("Snowdrop CC",new ImageIcon(ImageUtil.resizeImage(ImageUtil.loadImageResource(getClass(),"/snowdrop.png"),48,48)),JLabel.LEFT);
         heading.setForeground(new Color(240,232,207));heading.setAlignmentX(Component.LEFT_ALIGNMENT);body.add(heading);body.add(Box.createVerticalStrut(8));
-        body.add(words("For the Snowdrop clan chat (CC). Share your own drops, collection logs, combat achievements and pets with your clan."));
+        body.add(words("For the Snowdrop clan chat (CC). Share your own drops, collection logs, combat achievements, pets, level-ups and completed quests with your clan."));
         body.add(Box.createVerticalStrut(14));
         for (String label:new String[]{"Private code","Private webhook"})
         {

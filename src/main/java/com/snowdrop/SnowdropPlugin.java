@@ -60,8 +60,9 @@ public class SnowdropPlugin extends Plugin
     private NavigationButton navigation;
     private final UniqueIndex uniques=new UniqueIndex();
     private final Map<String,Long> recent=new HashMap<>();
-    private final Map<Skill,Integer> levels=new EnumMap<>(Skill.class);
     private final Map<Quest,QuestState> quests=new EnumMap<>(Quest.class);
+    private final Map<Skill,Integer> levels=new EnumMap<>(Skill.class);
+    private String levelAccount="";
     private boolean questDirty=true;
     private volatile boolean active;
     private int ticks,petTicks;
@@ -97,7 +98,7 @@ public class SnowdropPlugin extends Plugin
         SwingUtilities.invokeLater(() -> { if (navigation!=null) toolbar.removeNavigation(navigation);navigation=null;panel=null; });
         reset();
     }
-    private void reset() { recent.clear();levels.clear();quests.clear();questDirty=true;petTicks=0;petName="A new pet"; }
+    private void reset() { recent.clear();quests.clear();levels.clear();levelAccount="";questDirty=true;petTicks=0;petName="A new pet"; }
     private void status(String text) { SnowdropPanel current=panel;if (current!=null) current.status(text); }
     private String rsn() { return client.getLocalPlayer()==null?"":Text.removeTags(client.getLocalPlayer().getName()); }
     private boolean sharing() { return active && ConnectionConsent.approved(config) && client.getGameState()==GameState.LOGGED_IN && !rsn().isEmpty(); }
@@ -118,7 +119,13 @@ public class SnowdropPlugin extends Plugin
         recent.entrySet().removeIf(entry -> entry.getValue()<now-30000);
         if (recent.containsKey(key)) return;
         recent.put(key,now);
-        Map<String,Object> event=event(kind);event.put("title",title);event.put("tier",tier);send(event);
+        Map<String,Object> event=event(kind);event.put("title",title);event.put("tier",tier);
+        if (kind.equals("collection") || kind.equals("pet"))
+        {
+            Integer itemId=uniques.itemId(title);
+            if (itemId!=null) event.put("item_id",itemId);
+        }
+        send(event);
     }
     @Subscribe public void onConfigChanged(ConfigChanged change)
     {
@@ -129,11 +136,13 @@ public class SnowdropPlugin extends Plugin
     @Subscribe public void onProfileChanged(ProfileChanged change)
     {
         if (sender!=null) sender.clear();
+        reset();
         updateSidebar(true);
     }
     @Subscribe public void onGameStateChanged(GameStateChanged change)
     {
-        if (change.getGameState()==GameState.LOGIN_SCREEN || change.getGameState()==GameState.LOGGING_IN) reset();
+        if (change.getGameState()==GameState.LOGIN_SCREEN || change.getGameState()==GameState.LOGGING_IN
+            || change.getGameState()==GameState.HOPPING) reset();
         if (change.getGameState()==GameState.LOGGED_IN) questDirty=true;
     }
     @Subscribe public void onLootReceived(LootReceived loot)
@@ -157,7 +166,8 @@ public class SnowdropPlugin extends Plugin
     }
     @Subscribe public void onChatMessage(ChatMessage chat)
     {
-        if (!sharing() || (chat.getType()!=ChatMessageType.GAMEMESSAGE && chat.getType()!=ChatMessageType.SPAM)) return;
+        if (!sharing()) return;
+        if (chat.getType()!=ChatMessageType.GAMEMESSAGE && chat.getType()!=ChatMessageType.SPAM) return;
         String text=Text.removeTags(chat.getMessage());Map<String,String> parsed=GameMessages.parse(text);
         if (parsed!=null)
         {
@@ -182,15 +192,49 @@ public class SnowdropPlugin extends Plugin
             achievement("collection",name,"");
         }
     }
-    @Subscribe public void onStatChanged(StatChanged stat)
-    {
-        Integer old=levels.put(stat.getSkill(),stat.getLevel());
-        if (old!=null && old<99 && stat.getLevel()>=99) achievement("level",stat.getSkill().getName()+" 99","");
-    }
     @Subscribe public void onVarbitChanged(VarbitChanged change) { questDirty=true; }
+    private void baselineLevels()
+    {
+        if (rsn().isEmpty()) return;
+        Map<Skill,Integer> snapshot=new EnumMap<>(Skill.class);
+        for (Skill skill:Skill.values())
+        {
+            int level=client.getRealSkillLevel(skill);
+            if (level<1) return; // Login packets are not complete yet.
+            snapshot.put(skill,Math.min(99,level));
+        }
+        levels.clear();levels.putAll(snapshot);levelAccount=rsn();
+    }
+    private void levelEvent(String skill,int previous,int level,int maximum)
+    {
+        if (!sharing()) return;
+        Map<String,Object> event=event("level");
+        event.put("skill",skill);event.put("previous_level",previous);
+        event.put("level",level);event.put("maximum",maximum);
+        event.put("title",(skill.equals("Overall")?"Total level":skill)+" "+level);
+        send(event);
+    }
+    @Subscribe public void onStatChanged(StatChanged change)
+    {
+        // All real increases go to the bridge. Public milestones belong to the bot.
+        if (!active || client.getGameState()!=GameState.LOGGED_IN || levels.isEmpty()
+            || !levelAccount.equals(rsn()) || change.getSkill()==null) return;
+        Skill skill=change.getSkill();Integer previous=levels.get(skill);
+        int level=Math.min(99,change.getLevel());
+        if (previous==null || level<=previous) return; // XP-only updates, boosts and drains.
+        int total=levels.values().stream().mapToInt(Integer::intValue).sum();
+        levels.put(skill,level);
+        for (int gained=previous+1;gained<=level;gained++)
+        {
+            levelEvent(skill.getName(),gained-1,gained,99);
+            levelEvent("Overall",total,total+1,levels.size()*99);
+            total++;
+        }
+    }
     @Subscribe public void onGameTick(GameTick tick)
     {
         if (client.getGameState()!=GameState.LOGGED_IN) return;
+        if (levels.isEmpty() || !levelAccount.equals(rsn())) baselineLevels();
         ticks++;
         if (ticks%20==1)
         {

@@ -60,7 +60,7 @@ final class WebhookSender
         event.put("code",code);
         String content=gson.toJson(event);
         if (content.length()>1950) { status.accept("An oversized event was skipped."); return false; }
-        if (queue.size()>=100) { status.accept("Connection busy. Some events could not be queued."); return false; }
+        if (queue.size()>=1000) { status.accept("Connection busy. Some events could not be queued."); return false; }
         queue.add(new Pending(url,gson.toJson(Map.of("content",content,"allowed_mentions",Map.of("parse",List.of())))));
         if (active==null && retry==null) next();
         return true;
